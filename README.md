@@ -1,7 +1,7 @@
 # The Checkout Leak
 ### A Pakistani e-commerce company lost two-thirds of its order value. Cash on delivery wasn't the main cause.
 
-**Ayesha Khalid** · Data / BI Analyst · Lahore
+**Ayesha Khalid** · Data / BI Analyst 
 SQL (BigQuery) · Python (pandas, scikit-learn) · Power BI
 
 ---
