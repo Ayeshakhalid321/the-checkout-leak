@@ -1,0 +1,288 @@
+# The Checkout Leak
+### A Pakistani e-commerce company lost two-thirds of its order value. Cash on delivery wasn't the main cause.
+
+**Ayesha Khalid** · Data / BI Analyst · Lahore
+SQL (BigQuery) · Python (pandas, scikit-learn) · Power BI
+
+---
+
+## TL;DR
+
+I analysed **584,524 order lines** from one of Pakistan's largest online marketplaces (Jul 2016 – Aug 2018).
+
+> **Customers ordered PKR 4.99 billion. About PKR 2.91 billion (58%) never became revenue,**
+> even after removing customers who failed at checkout and succeeded on a later try.
+
+I started this project expecting **cash on delivery (COD)** to be the villain. It's the usual assumption about a cash-heavy market. The data said otherwise:
+
+- **COD leaked the least of all the major payment methods (47.6%).** Card, bank and wallet payments leaked **75–87%**.
+- **The leak sits in expensive orders.** A cancelled order averaged **~PKR 19,600**, against **~PKR 7,900** for a kept one.
+- **One category drives over half of it.** Mobiles & Tablets alone leaked **PKR 1.83 bn**, more than half of all lost value.
+- **The busiest month leaked the least.** Blessed Friday 2017 (Nov) had the most orders in the dataset and the lowest leak rate (54.8%).
+
+- **The checkout is where it breaks.** More than half of card and wallet cancellations were followed by the same customer trying to buy the same product again within 2 days. They wanted it, and the payment step failed them.
+
+> 🔜 *Next: customer segments, campaigns, a cancellation model, a Power BI dashboard and three recommendations.*
+
+---
+
+## 1. The business problem
+
+An online order isn't revenue until it's delivered and stays delivered. Every order that's cancelled or refunded has already used stock, warehouse time, packaging, payment fees and often a courier trip.
+
+So the CEO's real question isn't *"how much did we sell?"*. It's:
+
+> **"How much of what customers ordered did we actually keep, where is the rest leaking, and what should we fix first?"**
+
+| # | Question | Method |
+|---|---|---|
+| 1 | **The leak:** how much value is lost, and where? | SQL |
+| 2 | **Who's worth keeping:** which customers drive kept revenue? | SQL + Python (RFM, cohorts) |
+| 3 | **Do campaigns work?** Do Blessed Friday and Ramadan bring loyal buyers or one-time bargain hunters? | SQL |
+| 4 | **Predict it:** can we flag risky orders before dispatch, and what's that worth in PKR? | Python (ML) |
+| 5 | **Tell it:** 3-page dashboard + 2-page CEO memo with 3 recommendations | Power BI |
+
+---
+
+## 2. The data
+
+**Source:** [Pakistan's Largest E-Commerce Dataset](https://www.kaggle.com/datasets/zusmani/pakistans-largest-ecommerce-dataset) (Kaggle, Zeeshan-ul-hassan Usmani)
+
+| Metric | Value |
+|---|---|
+| Order lines (rows) | 584,524 |
+| Unique orders | 408,782 |
+| Unique customers | 115,326 |
+| Period | 1 Jul 2016 – 28 Aug 2018 (~26 months) |
+| Total order value | ~PKR 4.99 billion |
+
+**One row is one product inside an order, not one order.** An order with a phone and a cover appears as two rows with the same order number (`increment_id`). Counting rows as orders would overstate volume by about 43%. So every order count here uses `COUNT(DISTINCT increment_id)`.
+
+---
+
+## 3. How I built it
+
+```
+Kaggle  ──▶  Google Colab  ──▶  BigQuery  ──▶  Power BI
+(source)     (clean + load)     (SQL analysis)  (dashboard)
+```
+
+I did all of this on a low-spec tablet, so nothing heavy runs locally:
+
+- **Colab** downloads the data on Google's servers, using a Kaggle API token kept in Colab Secrets (never in the code).
+- **pandas** cleans it and fixes data types, then loads it into **BigQuery** as `orders_raw`. That's the untouched copy.
+- All analysis runs in **SQL** on a cleaned view, `orders_clean`. Every query is in [`/sql`](./sql), numbered in the order it was written.
+
+---
+
+## 4. Data cleaning: what I found and what I decided
+
+| Issue found | Evidence | Decision |
+|---|---|---|
+| 5 empty columns (`Unnamed: 21–25`) | All blank | Dropped |
+| Large block of fully empty rows at the end of the file | `dropna(how="all")` | Dropped |
+| Column names with spaces and symbols (`" MV "`, `Customer Since`, `M-Y`) | Awkward in SQL | Standardised to `snake_case` |
+| Money stored as text with commas (`"1,950"`) | `mv` column | Commas removed, converted to numbers |
+| Dates in US format (`7/1/2016`) | Would misread 1 July as 7 Jan | Parsed explicitly as month/day/year |
+| Kaggle page says data starts **Mar 2016** | First `created_at` is **1 Jul 2016** | Trusted the data and noted the gap |
+| 1 row with `bi_status = "#REF!"` | A broken Excel formula in the source | Excluded |
+| 17 order statuses, incl. blank, `\N`, `holded` | `01_value_by_status` | Grouped into 3 outcomes (below) |
+| ~7,800 orders with no category (`\N` / null) | `06_leak_by_category` | Kept and labelled; too small to change results |
+| Internal entries in `payment_method` (`customercredit`, `productcredit`, `marketingexpense`, `financesettlement`) | `05_leak_by_payment_method` | Kept, but flagged as accounting entries rather than customer payments |
+
+### Defining the leak
+
+Rather than invent my own categories, I cross-checked `status` against the company's own BI labels (`bi_status`) in [`02_status_vs_bi_status`](./sql):
+
+| BI label | Statuses inside | Meaning |
+|---|---|---|
+| **Gross** | canceled, pending, payment_review, processing, holded, fraud, blank… | Placed but never went through |
+| **Net** | complete, closed | Fully succeeded |
+| **Valid** | received, cod, paid, exchange, **order_refunded, refund** | Went through, but includes refunds |
+
+The BI team counted refunds as "Valid". **I treat them as part of the leak.** A refunded order brings in no revenue, and the business has already paid to deliver it.
+
+| Outcome | Statuses |
+|---|---|
+| 🟢 **Kept sale** | complete, closed, received, cod, paid, exchange |
+| 🟠 **Refunded** | order_refunded, refund |
+| 🔴 **Cancelled** | everything in Gross |
+
+Keeping cancellations and refunds separate matters because **they need different fixes**. Cancellations are stopped *before* dispatch (checkout, confirmation). Refunds are stopped *after* (product quality, accurate listings).
+
+---
+
+## 5. Findings
+
+### Chapter 1: The leak
+
+#### 1.1 Two-thirds of order value never became revenue (`04_leak_overall`)
+
+| Outcome | Orders | Value (PKR) | Share of value |
+|---|---|---|---|
+| 🔴 Cancelled | 148,806 | 2.91 bn | **58.4%** |
+| 🟢 Kept sale | 206,817 | 1.63 bn | **32.7%** |
+| 🟠 Refunded | 53,158 | 0.44 bn | **8.9%** |
+
+Kept orders are **about half of all orders but only a third of the value**. A kept order averaged ~PKR 7,900, while a cancelled one averaged ~PKR 19,600. **The expensive orders are the ones that fall through.**
+
+#### 1.2 Cash on delivery isn't the main problem (`05_leak_by_payment_method`)
+
+| Payment method | Orders | Value (PKR) | Leak % | Avg per order |
+|---|---|---|---|---|
+| **COD** | **182,448** | 1.07 bn | **47.6%** | ~5,800 |
+| Payaxis (card) | 67,912 | 1.14 bn | 77.6% | ~16,800 |
+| Easypay | 60,278 | 0.92 bn | 76.0% | ~15,200 |
+| Bank Alfalah | 16,912 | 0.69 bn | **86.6%** | ~40,700 |
+| Easypay voucher | 27,505 | 0.56 bn | 42.7% | ~20,400 |
+| Jazz voucher | 12,809 | 0.25 bn | 57.8% | ~19,700 |
+| JazzCash wallet | 21,613 | 0.16 bn | 75.4% | ~7,500 |
+
+Three things stand out:
+
+1. **COD leaks the least of the major methods.** Card, bank and wallet orders leak 75–87%.
+2. **COD's losses come mostly after delivery.** COD refunds (PKR 0.28 bn) are higher than COD cancellations (PKR 0.23 bn). COD orders usually go out, and the problem is returns.
+3. **Vouchers leak far less than online payments**, even with similar order values (Easypay voucher 42.7% vs Easypay online 76.0%). With a voucher, the customer pays at a shop, *outside* the website checkout.
+
+**Working hypothesis:** for card, bank and wallet payments, the order is created *before* payment is confirmed. When the payment fails or the customer abandons the payment page, the order is recorded as "canceled". Many of these "cancellations" may be **failed checkouts, not lost customers**.
+
+> ⚠️ Payment method and order size overlap. Digital-payment orders are much more expensive (Bank Alfalah ~PKR 40,700 vs COD ~PKR 5,800). Chapter 4's model separates the two effects.
+
+#### 1.3 Phones and electronics drive most of the leak (`06_leak_by_category`)
+
+| Category | Order value (PKR) | Leaked (PKR) | Leak % |
+|---|---|---|---|
+| **Mobiles & Tablets** | **2.44 bn** | **1.83 bn** | **74.9%** |
+| Appliances | 0.66 bn | 0.42 bn | 63.9% |
+| Entertainment | 0.54 bn | 0.35 bn | 64.2% |
+| Computing | 0.20 bn | 0.15 bn | 75.8% |
+| Women's Fashion | 0.28 bn | 0.14 bn | 48.4% |
+| Men's Fashion | 0.19 bn | 0.11 bn | 54.1% |
+| Beauty & Grooming | 0.10 bn | 0.05 bn | 48.4% |
+| Soghaat | 0.05 bn | 0.02 bn | 42.8% |
+| Books | 0.003 bn | 0.001 bn | 39.4% |
+
+- **Mobiles & Tablets is about half of all order value, and more than half of all leaked value.**
+- **Mobiles, Appliances and Entertainment together account for ~77% of the leak.**
+- Everyday categories (fashion, beauty, books) leak 40–54%.
+
+**For the business, this means the problem is concentrated.** Fixing the checkout for high-value electronics goes after more than half of the PKR 3.35 bn.
+
+#### 1.4 The leak over time (`07_leak_by_month`)
+
+| Pattern | Evidence |
+|---|---|
+| **In a normal month, about 2 of every 3 rupees leak** | 22 of 26 months sit between 63% and 76% |
+| **Big sale months leak *less*, in both years** | Nov 2016 (Blessed Friday): 55,450 orders, 63.5%. Nov 2017: 57,244 orders (biggest month), **54.8%** (lowest). Feb 2018: 56.4%. Mar 2018: 61.5% |
+| **Ramadan doesn't follow that pattern** | May 2017: 72.5%. May 2018: 70.6%. Order volume roughly doubles, but the leak rate stays as high as a normal month |
+| **The leak peaked in mid-2018** | Jun 2018: 82.6%. Jul 2018: **87.8%** |
+| **…at the same time as order values jumped** | Avg order ~PKR 8,000 in mid-2017 → ~PKR 28,000 (Jun 2018) and ~PKR 35,000 (Jul 2018) |
+
+Two takeaways for the business:
+1. **Blessed Friday buyers keep their orders more than anyone else.** Whatever happens in those campaigns (deeper discounts, urgency, a different payment mix) is worth studying. That's Chapter 3.
+2. **The mid-2018 spike fits the main pattern:** bigger baskets mean more leaked value. Before it goes in the memo, I'll check whether it's a real shift towards expensive phones or a few unusually large orders.
+
+*Note: Aug 2018 is a partial month (data ends 28 Aug).*
+
+#### 1.5 Most "cancelled" digital orders were customers trying again (`08_cancel_then_reorder`)
+
+If a cancellation means the customer changed their mind, they shouldn't come back for the same product days later. So for every cancelled order, I checked whether the **same customer ordered the same product again within 2 days**.
+
+| Payment method | Cancelled orders | Retried within 2 days | Retry % | Retry ended in a kept sale |
+|---|---|---|---|---|
+| Payaxis (card) | 44,851 | 25,683 | **57.3%** | 11,872 |
+| Easypay | 39,032 | 22,280 | **57.1%** | 9,805 |
+| JazzCash wallet | 11,439 | 6,670 | **58.3%** | 4,181 |
+| Bank Alfalah | 12,384 | 5,778 | 46.7% | 2,002 |
+| Easypay voucher | 10,493 | 3,978 | 37.9% | 1,454 |
+| **COD** | 14,404 | 4,765 | **33.1%** | 2,507 |
+
+- **More than half of card and wallet cancellations were followed by a retry**, against a third for COD. These customers still wanted the product.
+- **Many retries failed again.** For Payaxis, 25,683 retries led to only 11,872 kept sales. Customers tried, failed and tried again, which points to a checkout that fails repeatedly.
+- Across the five main digital methods, **~56%** of cancellations were retried, and only **~1 in 4** ended in a kept sale.
+
+**This changes the diagnosis from "customers walk away" to "the payment step lets them down".** It also means the PKR 3.35 bn figure counts some sales more than once: one phone can appear as three "cancelled" attempts before the fourth goes through.
+
+#### 1.6 The real size of the leak (`09_true_leak`)
+
+To remove the double counting, I split every cancelled product into two groups. If the same customer bought the same product successfully within 2 days, it was **recovered**. If not, it was **truly lost**.
+
+| Cancelled value | Orders* | Value (PKR) | Share of cancelled value |
+|---|---|---|---|
+| Recovered by a later kept order | 34,996 | 0.45 bn | 15% |
+| **Truly lost** | **117,339** | **2.47 bn** | **85%** |
+
+*\*An order with several products can fall in both groups, so these add up to slightly more than 148,806.*
+
+**The corrected headline:**
+
+| | PKR | Share of order value |
+|---|---|---|
+| Order value placed | 4.99 bn | 100% |
+| Truly lost to cancellation | 2.47 bn | 49% |
+| Lost to refunds | 0.44 bn | 9% |
+| **Real leak** | **2.91 bn** | **~58%** |
+
+The double counting was real but small. **About PKR 0.45 bn (15%) of "cancelled" value was customers getting through on a later try.** The other **PKR 2.47 bn never came back.** Even on the strictest definition, **more than half of everything customers ordered never became revenue.**
+
+This is a conservative estimate: it only counts a retry if it's the exact same product, by the same customer, within 2 days. A customer who switched to a different model or came back a week later counts as "lost".
+
+### Chapter 1 in one paragraph
+
+> Customers ordered PKR 4.99 bn, and about PKR 2.91 bn of it (58%) was truly lost. The leak isn't spread evenly. It sits in **expensive electronics paid for digitally**. Card, bank and wallet orders leak 75–87%, and more than half of their cancellations are followed by the same customer trying again. Cash on delivery, usually blamed, leaks the least. **The biggest problem is a checkout that fails on high-value orders, not customers who don't want to pay.**
+
+### Chapter 2: Who's worth keeping
+> 🔜 RFM segmentation + cohort retention
+
+### Chapter 3: Do campaigns work?
+> 🔜 Blessed Friday / Ramadan: new loyal customers or one-time bargain hunters? (Early signal: Blessed Friday orders were *kept* more often than normal.)
+
+### Chapter 4: Predicting cancellations
+> 🔜 Model to flag high-risk orders before dispatch, separating the effect of payment method from order value. Target output: *"Fixing checkout for the riskiest 10% of orders would recover PKR X."*
+
+---
+
+## 6. Recommendations
+> 🔜 Three actions for the CEO, each tied to a finding and a PKR figure.
+
+---
+
+## 7. Limitations
+
+- The data ends in **August 2018**. Pakistan's digital payments have changed a lot since then, so today's leak rates may differ. The method still applies.
+- `grand_total` is recorded per order line. Order-level values are sums of their lines.
+- There's no payment-gateway or courier log, so a **failed payment**, a **customer cancelling** and a **refusal at the door** can't be told apart directly. The retry analysis (query 08) is an indirect test.
+- Status meanings are inferred from the company's own `bi_status` mapping, not confirmed with the company.
+
+---
+
+## 8. Repository
+
+```
+├── README.md
+├── notebooks/
+│   └── 01_load_data_to_bigquery.ipynb   # Kaggle → clean → BigQuery
+├── sql/
+│   ├── 00_baseline_numbers.sql
+│   ├── 01_value_by_status.sql
+│   ├── 02_status_vs_bi_status.sql
+│   ├── 02b_status_compact.sql
+│   ├── 03_create_orders_clean.sql
+│   ├── 04_leak_overall.sql
+│   ├── 05_leak_by_payment_method.sql
+│   ├── 06_leak_by_category.sql
+│   ├── 07_leak_by_month.sql
+│   ├── 08_cancel_then_reorder.sql
+│   └── 09_true_leak.sql
+└── dashboard/                            # 🔜 Power BI file + screenshots
+```
+
+---
+
+## 9. What's next: Part 2, "Ask the Data"
+
+Once the analysis is done, I'll build an **AI analyst** that answers business questions from this same database with read-only access. I'll test it on 30 questions whose correct answers come from the SQL above, and document where it gets things wrong.
+
+---
+
+*Built by Ayesha Khalid · [GitHub](https://github.com/Ayeshakhalid321) · ayesh.khalid@yahoo.com*
