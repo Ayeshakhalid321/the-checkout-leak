@@ -273,7 +273,8 @@ This is a conservative estimate: it only counts a retry if it's the exact same p
 └── 09_true_leak.sql
 ```
 
-🔜 Coming next: the Colab notebook that loads the data into BigQuery, and the Power BI dashboard.
+├── 01_load_data_to_bigquery.ipynb   # Kaggle → clean → BigQuery
+🔜 Coming next: the Power BI dashboard.
 
 ---
 
