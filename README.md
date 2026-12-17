@@ -1,5 +1,5 @@
 # The Checkout Leak
-### A Pakistani e-commerce company lost two-thirds of its order value. Cash on delivery wasn't the main cause.
+### A Pakistani e-commerce company lost more than half of its order value. Cash on delivery wasn't the main cause.
 
 **Ayesha Khalid** · Data / BI Analyst 
 SQL (BigQuery) · Python (pandas, scikit-learn) · Power BI
@@ -71,7 +71,7 @@ I did all of this on a low-spec tablet, so nothing heavy runs locally:
 
 - **Colab** downloads the data on Google's servers, using a Kaggle API token kept in Colab Secrets (never in the code).
 - **pandas** cleans it and fixes data types, then loads it into **BigQuery** as `orders_raw`. That's the untouched copy.
-- All analysis runs in **SQL** on a cleaned view, `orders_clean`. Every query is in [`/sql`](./sql), numbered in the order it was written.
+- All analysis runs in **SQL** on a cleaned view, `orders_clean`. Every query is a `.sql` file in this repo, numbered in the order it was written.
 
 ---
 
@@ -92,7 +92,7 @@ I did all of this on a low-spec tablet, so nothing heavy runs locally:
 
 ### Defining the leak
 
-Rather than invent my own categories, I cross-checked `status` against the company's own BI labels (`bi_status`) in [`02_status_vs_bi_status`](./sql):
+Rather than invent my own categories, I cross-checked `status` against the company's own BI labels (`bi_status`) in [`02_status_vs_bi_status`](./02_status_vs_bi_status.sql):
 
 | BI label | Statuses inside | Meaning |
 |---|---|---|
@@ -166,7 +166,7 @@ Three things stand out:
 - **Mobiles, Appliances and Entertainment together account for ~77% of the leak.**
 - Everyday categories (fashion, beauty, books) leak 40–54%.
 
-**For the business, this means the problem is concentrated.** Fixing the checkout for high-value electronics goes after more than half of the PKR 3.35 bn.
+**For the business, this means the problem is concentrated.** Fixing the checkout for high-value electronics goes after more than half of all leaked value.
 
 #### 1.4 The leak over time (`07_leak_by_month`)
 
@@ -201,7 +201,7 @@ If a cancellation means the customer changed their mind, they shouldn't come bac
 - **Many retries failed again.** For Payaxis, 25,683 retries led to only 11,872 kept sales. Customers tried, failed and tried again, which points to a checkout that fails repeatedly.
 - Across the five main digital methods, **~56%** of cancellations were retried, and only **~1 in 4** ended in a kept sale.
 
-**This changes the diagnosis from "customers walk away" to "the payment step lets them down".** It also means the PKR 3.35 bn figure counts some sales more than once: one phone can appear as three "cancelled" attempts before the fourth goes through.
+**This changes the diagnosis from "customers walk away" to "the payment step lets them down".** It also means the raw leak figure (PKR 3.35 bn: cancellations + refunds) counts some sales more than once: one phone can appear as three "cancelled" attempts before the fourth goes through.
 
 #### 1.6 The real size of the leak (`09_true_leak`)
 
@@ -260,22 +260,20 @@ This is a conservative estimate: it only counts a retry if it's the exact same p
 
 ```
 ├── README.md
-├── notebooks/
-│   └── 01_load_data_to_bigquery.ipynb   # Kaggle → clean → BigQuery
-├── sql/
-│   ├── 00_baseline_numbers.sql
-│   ├── 01_value_by_status.sql
-│   ├── 02_status_vs_bi_status.sql
-│   ├── 02b_status_compact.sql
-│   ├── 03_create_orders_clean.sql
-│   ├── 04_leak_overall.sql
-│   ├── 05_leak_by_payment_method.sql
-│   ├── 06_leak_by_category.sql
-│   ├── 07_leak_by_month.sql
-│   ├── 08_cancel_then_reorder.sql
-│   └── 09_true_leak.sql
-└── dashboard/                            # 🔜 Power BI file + screenshots
+├── 00_baseline_numbers.sql
+├── 01_value_by_status.sql
+├── 02_status_vs_bi_status.sql
+├── 02b_status_compact.sql
+├── 03_create_orders_clean.sql
+├── 04_leak_overall.sql
+├── 05_leak_by_payment_method.sql
+├── 06_leak_by_category.sql
+├── 07_leak_by_month.sql
+├── 08_cancel_then_reorder.sql
+└── 09_true_leak.sql
 ```
+
+🔜 Coming next: the Colab notebook that loads the data into BigQuery, and the Power BI dashboard.
 
 ---
 
