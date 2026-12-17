@@ -5,7 +5,10 @@
 SQL (BigQuery) · Python (pandas, scikit-learn) · Power BI
 
 ---
+
 ![The Checkout Leak dashboard](page1_the_leak.png)
+*Power BI dashboard, page 1: The Leak ([download the .pbix](the-checkout-leak.pbix))*
+
 ## TL;DR
 
 I analysed **584,524 order lines** from one of Pakistan's largest online marketplaces (Jul 2016 – Aug 2018).
@@ -22,7 +25,7 @@ I started this project expecting **cash on delivery (COD)** to be the villain. I
 
 - **The checkout is where it breaks.** More than half of card and wallet cancellations were followed by the same customer trying to buy the same product again within 2 days. They wanted it, and the payment step failed them.
 
-> 🔜 *Next: customer segments, campaigns, a cancellation model, a Power BI dashboard and three recommendations.*
+> 🔜 *Next: customer segments, campaigns, a cancellation model, more dashboard pages and three recommendations.*
 
 ---
 
@@ -231,6 +234,19 @@ This is a conservative estimate: it only counts a retry if it's the exact same p
 
 > Customers ordered PKR 4.99 bn, and about PKR 2.91 bn of it (58%) was truly lost. The leak isn't spread evenly. It sits in **expensive electronics paid for digitally**. Card, bank and wallet orders leak 75–87%, and more than half of their cancellations are followed by the same customer trying again. Cash on delivery, usually blamed, leaks the least. **The biggest problem is a checkout that fails on high-value orders, not customers who don't want to pay.**
 
+### Chapter 1 dashboard (Power BI)
+
+Page 1 of the dashboard connects directly to the cleaned BigQuery view (`orders_clean`) and is built on four DAX measures:
+
+```
+Total Order Value = SUM(orders_clean[grand_total])
+Leaked Value      = CALCULATE([Total Order Value], orders_clean[order_outcome] <> "Kept sale")
+Leak %            = DIVIDE([Leaked Value], [Total Order Value])
+Orders            = DISTINCTCOUNT(orders_clean[increment_id])
+```
+
+Each chart title states the finding rather than describing the chart, and COD is highlighted in green on the payment chart so the main result is the first thing you see. The headline cards (PKR 4.99 bn, 3.35 bn, 67.3%, 409K orders) match the SQL results exactly.
+
 ### Chapter 2: Who's worth keeping
 > 🔜 RFM segmentation + cohort retention
 
@@ -260,7 +276,8 @@ This is a conservative estimate: it only counts a retry if it's the exact same p
 
 ```
 ├── README.md
-├── 00_baseline_numbers.sql
+├── 01_load_data_to_bigquery.ipynb   # Colab: Kaggle → clean → BigQuery
+├── 00_baseline_numbers.sql          # SQL queries, numbered in the order written
 ├── 01_value_by_status.sql
 ├── 02_status_vs_bi_status.sql
 ├── 02b_status_compact.sql
@@ -270,11 +287,10 @@ This is a conservative estimate: it only counts a retry if it's the exact same p
 ├── 06_leak_by_category.sql
 ├── 07_leak_by_month.sql
 ├── 08_cancel_then_reorder.sql
-└── 09_true_leak.sql
+├── 09_true_leak.sql
+├── the-checkout-leak.pbix           # Power BI dashboard
+└── page1_the_leak.png               # Dashboard screenshot
 ```
-
-├── 01_load_data_to_bigquery.ipynb   # Kaggle → clean → BigQuery
-🔜 Coming next: the Power BI dashboard.
 
 ---
 
