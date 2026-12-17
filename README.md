@@ -5,7 +5,7 @@
 SQL (BigQuery) · Python (pandas, scikit-learn) · Power BI
 
 ---
-![The Checkout Leak dashboard](dashboard/page1_the_leak.png)
+![The Checkout Leak dashboard](page1_the_leak.png)
 ## TL;DR
 
 I analysed **584,524 order lines** from one of Pakistan's largest online marketplaces (Jul 2016 – Aug 2018).
