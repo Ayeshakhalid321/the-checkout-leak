@@ -32,7 +32,7 @@ I started this project expecting **cash on delivery (COD)** to be the villain. I
 
 - **Risky orders can be spotted at checkout.** A model tested on 6 unseen months flags the riskiest 10% of orders, and 95% of them really were lost. Those orders hold PKR 575 million, almost half of all lost value in that period.
 
-> 🔜 *Next: more dashboard pages and three recommendations for the CEO.*
+> 📄 **[Read the 2-page CEO memo](CEO_memo.md)**: the findings and three recommendations, written for a decision-maker.
 
 ---
 
@@ -397,7 +397,14 @@ I measured how much the model's accuracy (AUC) drops when each factor is scrambl
 ---
 
 ## 6. Recommendations
-> 🔜 Three actions for the CEO, each tied to a finding and a PKR figure.
+
+The full reasoning is in the **[CEO memo](CEO_memo.md)**. In short:
+
+| # | Recommendation | Based on | How to measure |
+|---|---|---|---|
+| 1 | **Fix the digital payment step for high-value orders first.** Pull gateway failure logs, find what changed in Feb–Mar 2018, and offer "try another way" (COD or voucher) when a payment fails, starting with phones. | Payment method is the strongest predictor (Ch. 4); digital leak swings 60–88% while COD stays 46–55% (Ch. 3) | Weekly digital leak rate on orders over PKR 15,000; first target ~61% (the Feb–Mar 2018 level) |
+| 2 | **Score orders at checkout and protect the riskiest 10%** with voucher/COD options or a confirmation call. | Top 10% holds PKR 575 m of lost value, 95% precision (Ch. 4) | A/B test; scenario: saving 1 in 4 ≈ **PKR 144 m per 6 months** |
+| 3 | **Bring the Blessed Friday playbook to Ramadan and to lapsed customers**: voucher/COD push for phones in Ramadan, win-back for 19,712 at-risk and 35,205 never-converted customers. | Blessed Friday: 5× orders/day, lowest leak, normal return rate (Ch. 1–3); Ramadan: highest leak (Ch. 3); at-risk = 37.9% of kept revenue (Ch. 2) | Ramadan leak vs prior year; 90-day win-back rate |
 
 ---
 
@@ -433,7 +440,9 @@ I measured how much the model's accuracy (AUC) drops when each factor is scrambl
 ├── 14_payment_by_period.sql
 ├── 15_create_order_features.sql
 ├── 15b_check_order_features.sql
+├── 16_create_dashboard_views.sql    # views for dashboard pages 2–3
 ├── 02_cancellation_model.ipynb      # Colab: prediction model
+├── CEO_memo.md                      # 2-page memo with 3 recommendations
 ├── the-checkout-leak.pbix           # Power BI dashboard
 └── page1_the_leak.png               # Dashboard screenshot
 ```
