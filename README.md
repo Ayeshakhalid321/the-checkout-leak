@@ -25,7 +25,10 @@ I started this project expecting **cash on delivery (COD)** to be the villain. I
 
 - **The checkout is where it breaks.** More than half of card and wallet cancellations were followed by the same customer trying to buy the same product again within 2 days. They wanted it, and the payment step failed them.
 
-> 🔜 *Next: customer segments, campaigns, a cancellation model, more dashboard pages and three recommendations.*
+- **The leak loses customers, not just orders.** 1 in 3 customers (35,205) never got a single order through, after trying to spend PKR 1.11 bn. That's a third of the entire leak.
+- **Fewer and fewer customers come back.** The share of new customers who bought again within 90 days fell from 23–35% in 2016 to 13.6% by March 2018.
+
+> 🔜 *Next: campaigns (Blessed Friday vs Ramadan), a cancellation model, more dashboard pages and three recommendations.*
 
 ---
 
@@ -248,10 +251,52 @@ Orders            = DISTINCTCOUNT(orders_clean[increment_id])
 Each chart title states the finding rather than describing the chart, and COD is highlighted in green on the payment chart so the main result is the first thing you see. The headline cards (PKR 4.99 bn, 3.35 bn, 67.3%, 409K orders) match the SQL results exactly.
 
 ### Chapter 2: Who's worth keeping
-> 🔜 RFM segmentation + cohort retention
+
+#### 2.1 Customer segments built on kept sales only (`10_create_customer_rfm`, `11_segment_summary`)
+
+I scored every customer on **Recency, Frequency and Monetary value (RFM)**, but counted **only kept sales**. A cancelled order isn't a purchase, so a textbook RFM built on all orders would overstate how valuable many customers are. Recency is measured against the last date in the data (28 Aug 2018).
+
+| Segment | Rule | Customers | % of customers | Kept (PKR) | % of kept revenue | Leaked (PKR) |
+|---|---|---|---|---|---|---|
+| **Never converted** | No order ever kept | **35,205** | **30.5%** | 0 | 0% | **1.11 bn** |
+| One-time, lapsed | 1 kept order, 6+ months ago | 41,302 | 35.8% | 0.28 bn | 17.0% | 0.26 bn |
+| **At risk** | 2+ kept orders, none in 6+ months | 19,712 | 17.1% | **0.62 bn** | **37.9%** | 0.84 bn |
+| Needs attention | Everyone else | 10,704 | 9.3% | 0.13 bn | 7.7% | 0.24 bn |
+| Loyal | 3+ kept orders, last within 6 months | 4,291 | 3.7% | 0.34 bn | 21.0% | 0.41 bn |
+| New | 1 kept order, within 3 months | 2,830 | 2.5% | 0.03 bn | 1.8% | 0.11 bn |
+| **Champions** | 5+ kept orders, last within 3 months | 1,281 | 1.1% | 0.24 bn | 14.6% | **0.38 bn** |
+
+*Checks: customers add up to 115,325; kept value to PKR 1.63 bn and leaked value to PKR 3.35 bn, both matching Chapter 1.*
+
+**What it shows:**
+
+1. **1 in 3 customers never got a single order through.** These 35,205 people tried to spend **PKR 1.11 bn** (about PKR 31,700 each), **a third of the entire leak**. The company paid to bring them in and earned nothing.
+2. **Fewer than 5% of customers bring in over a third of kept revenue.** Champions and Loyal customers (5,572 people) produce 35.6% of it.
+3. **The biggest pot of revenue is slipping away.** "At risk" customers, good buyers who haven't ordered in 6+ months, hold 37.9% of kept revenue. Winning them back is likely the cheapest revenue available.
+4. **Even the best customers lose more than they keep.** Champions average 21 successful orders, yet leaked PKR 0.38 bn against PKR 0.24 bn kept. They keep retrying, which fits the checkout story from Chapter 1.
+5. **Two-thirds of customers (66%) either never converted or bought once and never returned.**
+
+#### 2.2 Fewer customers come back over time (`12_cohort_repeat_rate`)
+
+For each month, I took the customers whose **first kept order** was in that month and checked whether they had **another kept order within 90 days**. Cohorts after April 2018 are excluded because they haven't had 90 days to return.
+
+| Cohort | New customers | Bought again within 90 days |
+|---|---|---|
+| Jul–Oct 2016 | 1,621–3,227 a month | **23–35%** |
+| Nov 2016 (Blessed Friday) | 11,020 | 24.8% |
+| Jan–Aug 2017 | 1,892–3,825 a month | 17–22% |
+| Nov 2017 (Blessed Friday) | 12,082 | 20.6% |
+| Feb 2018 | 4,129 | 23.2% |
+| **Mar 2018** | 6,644 | **13.6%** (lowest) |
+
+- **The repeat rate roughly halved in under two years.** Fewer new customers turned into regulars as the leak grew.
+- **Blessed Friday customers are not one-time bargain hunters.** Both Blessed Friday cohorts were 4–6× larger than a normal month and came back at about the same rate as everyone else.
+- **The March 2018 spike was different:** a big wave of new customers with the lowest return rate in the data.
+
+**Chapter 2 in one line:** *the checkout leak doesn't just lose orders, it loses customers, and the ones it keeps are coming back less often.*
 
 ### Chapter 3: Do campaigns work?
-> 🔜 Blessed Friday / Ramadan: new loyal customers or one-time bargain hunters? (Early signal: Blessed Friday orders were *kept* more often than normal.)
+> 🔜 Blessed Friday / Ramadan: new loyal customers or one-time bargain hunters? Early signals: Blessed Friday orders were *kept* more often than normal (Chapter 1), and Blessed Friday customers came back at a normal rate (Chapter 2). Ramadan 2017 cohorts (May: 3,825 new customers, 21.9% returned; June: 2,015, 20.0%) looked like ordinary months.
 
 ### Chapter 4: Predicting cancellations
 > 🔜 Model to flag high-risk orders before dispatch, separating the effect of payment method from order value. Target output: *"Fixing checkout for the riskiest 10% of orders would recover PKR X."*
@@ -288,6 +333,9 @@ Each chart title states the finding rather than describing the chart, and COD is
 ├── 07_leak_by_month.sql
 ├── 08_cancel_then_reorder.sql
 ├── 09_true_leak.sql
+├── 10_create_customer_rfm.sql
+├── 11_segment_summary.sql
+├── 12_cohort_repeat_rate.sql
 ├── the-checkout-leak.pbix           # Power BI dashboard
 └── page1_the_leak.png               # Dashboard screenshot
 ```
