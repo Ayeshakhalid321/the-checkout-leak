@@ -28,7 +28,9 @@ I started this project expecting **cash on delivery (COD)** to be the villain. I
 - **The leak loses customers, not just orders.** 1 in 3 customers (35,205) never got a single order through, after trying to spend PKR 1.11 bn. That's a third of the entire leak.
 - **Fewer and fewer customers come back.** The share of new customers who bought again within 90 days fell from 23–35% in 2016 to 13.6% by March 2018.
 
-> 🔜 *Next: campaigns (Blessed Friday vs Ramadan), a cancellation model, more dashboard pages and three recommendations.*
+- **Deep-discount events work; Ramadan doesn't.** Blessed Friday sold 5× more per day with the lowest leak (57%) and the deepest discounts. Ramadan brought big phone orders, few discounts and the highest leak (75.6%).
+
+> 🔜 *Next: a cancellation model, more dashboard pages and three recommendations.*
 
 ---
 
@@ -296,7 +298,46 @@ For each month, I took the customers whose **first kept order** was in that mont
 **Chapter 2 in one line:** *the checkout leak doesn't just lose orders, it loses customers, and the ones it keeps are coming back less often.*
 
 ### Chapter 3: Do campaigns work?
-> 🔜 Blessed Friday / Ramadan: new loyal customers or one-time bargain hunters? Early signals: Blessed Friday orders were *kept* more often than normal (Chapter 1), and Blessed Friday customers came back at a normal rate (Chapter 2). Ramadan 2017 cohorts (May: 3,825 new customers, 21.9% returned; June: 2,015, 20.0%) looked like ordinary months.
+
+#### 3.1 Sale periods compared with normal days (`13_campaign_comparison`)
+
+I labelled every order by period: **Blessed Friday** (November 2016 and 2017), **Ramadan** (27 May – 25 Jun 2017 and 17 May – 15 Jun 2018, approximate dates for Pakistan), the **Feb–Mar 2018 spike** found in Chapter 1, and **normal days**. Orders per day makes periods of different length comparable.
+
+| Period | Days | Orders/day | Avg order (PKR) | Leak % | COD share | Phones share of value | Discount |
+|---|---|---|---|---|---|---|---|
+| **Blessed Friday** | 60 | **1,878** (5.3× normal) | **9,476** | **57.0%** (lowest) | 35.7% | 45.0% | **10.5%** (deepest) |
+| Feb–Mar 2018 spike | 59 | 923 | 13,573 | 59.3% | 19.9% | 35.4% | 9.8% |
+| Normal days | 610 | 357 | 12,164 | 72.0% | 55.9% | 50.7% | 3.6% |
+| **Ramadan** | 60 | 394 | **22,314** | **75.6%** (highest) | 40.0% | **67.0%** | **2.5%** (lowest) |
+
+- **Blessed Friday is the company's best event.** It sells 5× more per day than normal, with smaller baskets and the lowest leak of any period. Chapter 2 showed its new customers return at a normal rate, so it's not just attracting one-time bargain hunters.
+- **Ramadan is phone-buying season, not a sale.** Orders per day barely rise (+10%), but the average order is almost twice as big, two-thirds of the value is phones, discounts are the smallest, and the leak is the highest. This is when the failing checkout costs the most.
+- **Across periods, cheaper baskets leak less**, the same thread as Chapters 1 and 2.
+
+#### 3.2 Why sale periods leak less (`14_payment_by_period`)
+
+Sale periods use *less* cash on delivery, yet leak *less*. That looked like it contradicted Chapter 1, so I compared each payment method's share and leak rate across periods.
+
+| Payment method | Share: Blessed Friday | Share: Feb–Mar 2018 | Share: Normal | Leak: Blessed Friday | Leak: Feb–Mar 2018 | Leak: Normal |
+|---|---|---|---|---|---|---|
+| COD | 35.7% | 19.9% | 55.9% | 47.9% | 54.6% | 46.3% |
+| Payaxis (card) | 10.4% | 21.9% | 18.6% | 84.0% | **60.6%** | 81.7% |
+| Easypay | 16.8% | 29.2% | 9.7% | 70.8% | **61.0%** | 84.4% |
+| Bank Alfalah | n/a | 4.9% | 5.1% | n/a | 71.7% | 88.0% |
+| JazzCash wallet | 11.5% | 4.9% | 2.3% | 66.8% | 82.6% | 66.7% |
+| Jazz voucher | 6.0% | 1.7% | 2.1% | 64.3% | 47.7% | 61.2% |
+| **Easypay voucher** | **15.9%** | 9.4% | 1.8% | **38.8%** | 47.6% | 51.8% |
+
+*n/a: Bank Alfalah had no orders in either November.*
+
+Two different reasons:
+
+1. **Blessed Friday shifted customers to vouchers.** Vouchers (paid in cash at a shop, outside the website's payment page) were **22% of Blessed Friday orders**, against **4% on normal days**, and Easypay voucher orders leaked only **38.8%**, the lowest rate anywhere in the data.
+2. **In Feb–Mar 2018, the online methods themselves worked much better.** Card (Payaxis) and Easypay orders leaked about **61%**, against **82–84% on normal days**, at a similar average order size. Something about the payment flow was different in those two months. The data can't say what (a payment partner promotion, a technical fix, or different customers), but it shows **the digital leak isn't fixed: it can drop by 20+ points.**
+
+Meanwhile **COD stays at 46–55% in every period.** It's steady. The **digital methods are what swing**, between 60% and 88%. That's the strongest evidence so far that **the checkout, not the customer, is the problem.**
+
+**Chapter 3 in one line:** *the events that work move customers to payment routes that don't fail; the season that fails is the one where people buy expensive phones through the payment page.*
 
 ### Chapter 4: Predicting cancellations
 > 🔜 Model to flag high-risk orders before dispatch, separating the effect of payment method from order value. Target output: *"Fixing checkout for the riskiest 10% of orders would recover PKR X."*
@@ -336,6 +377,8 @@ For each month, I took the customers whose **first kept order** was in that mont
 ├── 10_create_customer_rfm.sql
 ├── 11_segment_summary.sql
 ├── 12_cohort_repeat_rate.sql
+├── 13_campaign_comparison.sql
+├── 14_payment_by_period.sql
 ├── the-checkout-leak.pbix           # Power BI dashboard
 └── page1_the_leak.png               # Dashboard screenshot
 ```
