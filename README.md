@@ -30,7 +30,9 @@ I started this project expecting **cash on delivery (COD)** to be the villain. I
 
 - **Deep-discount events work; Ramadan doesn't.** Blessed Friday sold 5× more per day with the lowest leak (57%) and the deepest discounts. Ramadan brought big phone orders, few discounts and the highest leak (75.6%).
 
-> 🔜 *Next: a cancellation model, more dashboard pages and three recommendations.*
+- **Risky orders can be spotted at checkout.** A model tested on 6 unseen months flags the riskiest 10% of orders, and 95% of them really were lost. Those orders hold PKR 575 million, almost half of all lost value in that period.
+
+> 🔜 *Next: more dashboard pages and three recommendations for the CEO.*
 
 ---
 
@@ -154,7 +156,7 @@ Three things stand out:
 
 **Working hypothesis:** for card, bank and wallet payments, the order is created *before* payment is confirmed. When the payment fails or the customer abandons the payment page, the order is recorded as "canceled". Many of these "cancellations" may be **failed checkouts, not lost customers**.
 
-> ⚠️ Payment method and order size overlap. Digital-payment orders are much more expensive (Bank Alfalah ~PKR 40,700 vs COD ~PKR 5,800). Chapter 4's model separates the two effects.
+> ⚠️ Payment method and order size overlap. Digital-payment orders are much more expensive (Bank Alfalah ~PKR 40,700 vs COD ~PKR 5,800). Chapter 4's model looks at both together; payment method still comes out as the strongest signal.
 
 #### 1.3 Phones and electronics drive most of the leak (`06_leak_by_category`)
 
@@ -339,8 +341,58 @@ Meanwhile **COD stays at 46–55% in every period.** It's steady. The **digital 
 
 **Chapter 3 in one line:** *the events that work move customers to payment routes that don't fail; the season that fails is the one where people buy expensive phones through the payment page.*
 
-### Chapter 4: Predicting cancellations
-> 🔜 Model to flag high-risk orders before dispatch, separating the effect of payment method from order value. Target output: *"Fixing checkout for the riskiest 10% of orders would recover PKR X."*
+### Chapter 4: Predicting lost orders
+
+**Question:** can the company tell, at the moment an order is placed, whether it's likely to be lost, and how much money would that put within reach?
+
+#### 4.1 One row per order, using only what's known at checkout (`15_create_order_features`)
+
+I built a table with one row per order (408,781 orders, 49.4% lost) containing only information available **when the order is placed**: payment method, main product category, order value, number of items, discount, sale period, day of week, and the customer's **previous** orders and how many of them were kept.
+
+The customer-history columns count **only earlier orders**. Using anything from after the order (such as later cancellations) would be **data leakage**: the model would look accurate in testing but fail in real use.
+
+#### 4.2 The model (`02_cancellation_model.ipynb`)
+
+- **Model:** gradient boosting (scikit-learn `HistGradientBoostingClassifier`), a standard, strong choice for table data
+- **Honest test:** trained on orders **before March 2018** (~320K) and tested on the **next 6 months** (Mar–Aug 2018, 87,733 orders) that it had never seen, which is how it would be used in real life
+- **Result: AUC 0.785** on the unseen months (0.5 = guessing, 1.0 = perfect)
+
+#### 4.3 What it means in money
+
+| | Top 10% riskiest orders | Top 20% riskiest orders |
+|---|---|---|
+| Orders flagged | 8,773 | 17,547 |
+| Share that were really lost | **94.9%** | **90.5%** |
+| Lost value inside them | **PKR 575 m** | **PKR 802 m** |
+| Share of all lost value (test months) | **46.5%** | **64.8%** |
+
+*Total lost value in the 6 test months: PKR 1,238 m.*
+
+**Flagging just 1 in 10 orders captures almost half of the money at risk**, and because 95% of flagged orders really were lost, very few good customers would be disturbed.
+
+The model **finds** the money; it doesn't save it by itself. What it's worth depends on what the company does with a flagged order: offering a voucher or cash on delivery instead of the card page, retrying the payment, or a confirmation call. As a scenario: **if an intervention saved 1 in 4 of the top-10% orders, that's about PKR 144 million over 6 months.** That's an assumption to test (for example with an A/B test), not a result.
+
+#### 4.4 What drives the risk
+
+I measured how much the model's accuracy (AUC) drops when each factor is scrambled (permutation importance, on 8,000 test orders):
+
+| Factor | AUC drop when scrambled |
+|---|---|
+| **Payment method** | **0.105** |
+| **Customer's past kept rate** | **0.081** |
+| **Discount %** | **0.065** |
+| Order value | 0.031 |
+| Number of previous orders | 0.029 |
+| Main category | 0.014 |
+| Number of items | 0.013 |
+| Previous kept orders, sale period, first order, day of week | ≈ 0 |
+
+- **How the customer pays is the single strongest signal**, even with order value and category in the model. That's the checkout story from Chapters 1 and 3, confirmed a third way.
+- **A customer's history predicts their next order.** If their past orders failed, the next one probably will too. That matches the 35,205 "never converted" customers in Chapter 2.
+- **Discount matters,** in line with Chapter 3, where deep-discount events leaked less.
+- Factors that overlap (order value and category, for example) share their importance, so the exact ranking of the smaller ones shouldn't be over-read.
+
+**Chapter 4 in one line:** *the orders that will be lost are predictable at checkout, mainly from how the customer pays and whether their past orders went through, and the riskiest 10% hold almost half the lost money.*
 
 ---
 
@@ -379,6 +431,9 @@ Meanwhile **COD stays at 46–55% in every period.** It's steady. The **digital 
 ├── 12_cohort_repeat_rate.sql
 ├── 13_campaign_comparison.sql
 ├── 14_payment_by_period.sql
+├── 15_create_order_features.sql
+├── 15b_check_order_features.sql
+├── 02_cancellation_model.ipynb      # Colab: prediction model
 ├── the-checkout-leak.pbix           # Power BI dashboard
 └── page1_the_leak.png               # Dashboard screenshot
 ```
